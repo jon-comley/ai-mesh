@@ -11,6 +11,7 @@ pub mod logging;
 pub mod mdns;
 pub mod model_lifecycle;
 pub mod registry;
+pub mod room_setup;
 pub mod scheduler;
 pub mod server;
 pub mod soundbar;

@@ -689,6 +689,27 @@ mesh security-report        # one-shot snapshot of current failure counts
 - ~~**beelink1 BIOS — locate Wake on LAN setting**~~ — done 2026-06-11: WoL located and disabled alongside the fTPM re-disable; node stable.
 
 ## Phase 11.7 — REAPER DAW Integration (2026-06-14) — remaining work
+- ◐ **"Set up room" tile (Jon, 28 Nov 2026)** — the process worked by hand that night (amp, mic and
+  interface to a good level and tone before a song) as a tile on the REAPER page. Done: the rules
+  and tests (`coordinator/src/room_setup/mod.rs`, both layouts: through the amp, or guitar and
+  voice straight into the Scarlett Solo), the measuring script that runs inside REAPER
+  (`measure.lua`, checked against the Python on that night's takes), and the hand tool
+  (`scripts/reaper/room_listen.py`). Still to do, in order:
+  1. HTTP endpoints (`/api/reaper/room`: start, listen, skip) that run the goes through
+     `run_reaper_lua` (make it `pub(crate)`) and keep the session in preferences.
+  2. The tile and its screens in `reaper.js`: layout stage, tick boxes, Listen, findings.
+  3. A voice tool for "listen again" and "next".
+  4. Prove the straight-in layout's advice on a real take: its thresholds came from the amp layout.
+  5. Tell a held note from a ring while someone is playing (today a ring is only looked for in the
+     silence go). A played note showed as a 20 to 28 dB line in every guitar go.
+- ✗ **`reaper_save_project` under a name leaves REAPER on the old project** — `Main_SaveProjectEx`
+  writes the file but the open project stays unsaved (seen 28 Nov). The fix that worked by hand:
+  follow it with `Main_openProject('noprompt:' .. path)`. Also save outside OneDrive: REAPER's
+  default media folder is in OneDrive, which took a take "offline" mid-render.
+- ✗ **The agent on omnibook1 cannot reach REAPER's web control** — `REAPER_HOST=127.0.0.1` stopped
+  working when WSL left mirrored networking (1 Sept). So `reaper_transport`, `reaper_action` and the
+  dashboard's online badge are dead from that node; the Lua daemon is unaffected. Fix: send
+  transport through the daemon (`Main_OnCommand`), or point the agent at the Windows host.
 - ◐ REAPER on macOS — code is macOS-ready (`default_scripts_dir()` resolves
   `~/Library/Application Support/REAPER/Scripts` on macOS, `/mnt/c/...` on WSL2); full
   provisioning (install script + node setup + testing) still pending the Mac mini (~end Jul 2026).
