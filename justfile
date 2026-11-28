@@ -2480,11 +2480,11 @@ setup-reaper-daemon:
         '      rf:flush()' \
         '      rf:close()' \
         '    end' \
-        '    if not ok then reaper.ShowConsoleMsg("[ai-mesh] error: " .. tostring(ret) .. "\n") end' \
+        '    -- No ShowConsoleMsg, here or at start: it opens the ReaScript console over' \
+        '    -- REAPER and leaves it there. An error goes back in the result file.' \
         '  end' \
         '  reaper.defer(check)' \
         'end' \
-        'reaper.ShowConsoleMsg("[ai-mesh] daemon started (via __startup.lua)\n")' \
         'check()' \
         > "${SCRIPT_DIR}/__startup.lua"
 
@@ -2498,8 +2498,8 @@ setup-reaper-daemon:
 
     echo "✓ Daemon installed as: ${SCRIPT_DIR}/__startup.lua"
     echo ""
-    echo "Restart REAPER (fully quit and reopen). A 'ReaScript console output' window"
-    echo "should appear on launch printing '[ai-mesh] daemon started (via __startup.lua)'."
+    echo "Restart REAPER (fully quit and reopen). The daemon starts silently: check it"
+    echo "with 'just test-record', or ask the chat what tracks are in the project."
     echo ""
     echo "After that, 'just test-record' and the chat reaper_script tool can run Lua in REAPER."
 

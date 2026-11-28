@@ -201,9 +201,8 @@ Windows** — `os.rename` can't overwrite an existing file there, so every resul
 stranded in the `.tmp` and every call hit the timeout despite the Lua having run. The agent
 relays the message; the coordinator's `run_reaper_lua` falls back to `ok` only when it's empty.
 
-So a dead daemon now surfaces in chat instead of a false `ok`. Lua errors are also
-printed to REAPER's console (`ReaScript console output`, which auto-opens), prefixed
-`[ai-mesh]`.
+So a dead daemon now surfaces in chat instead of a false `ok`. Lua errors come back in
+the result file only; nothing is printed to REAPER's console.
 
 ### One-time setup
 
@@ -213,8 +212,8 @@ just setup-reaper-daemon
 
 This writes `__startup.lua` (plus the seed `ai_mesh_cmd.lua` / `ai_mesh_id.txt` /
 `ai_mesh_result.txt`) into REAPER's Scripts folder. Then **fully quit and reopen
-REAPER** — a `ReaScript console output` window should appear on launch printing
-`[ai-mesh] daemon started (via __startup.lua)`.
+REAPER**. The daemon starts silently (it used to print to the ReaScript console, which
+opened that window over REAPER on every launch): check it with `just test-record`.
 
 ### Verifying end-to-end
 
