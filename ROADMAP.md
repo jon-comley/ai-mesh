@@ -702,6 +702,15 @@ mesh security-report        # one-shot snapshot of current failure counts
   4. Prove the straight-in layout's advice on a real take: its thresholds came from the amp layout.
   5. Tell a held note from a ring while someone is playing (today a ring is only looked for in the
      silence go). A played note showed as a 20 to 28 dB line in every guitar go.
+- ○ **"Practice a song" tile (Jon, 28 Nov 2026)** — he plays and sings a song and the tile says how
+  it went: tempo (rushing, dragging, where it drifts), singing and guitar, as constructive criticism
+  that helps the player improve. Not started. Builds on the Set up room tile's measuring inside
+  REAPER. Open: what the take is measured against (the click, a reference recording, the chords),
+  and how singing and guitar are told apart on one take.
+- ○ **"Chords in the scale" tile (Jon, 28 Nov 2026)** — pick a key and a scale and see the chords
+  that belong to it, grouped, "so a user can see what they can do": learning the scales through
+  chords. Not only the major scales: the scale is chosen, and chords from outside it can be mixed
+  in. Not started. Open: which scales and modes first, and whether it plays the chords.
 - ✗ **`reaper_save_project` under a name leaves REAPER on the old project** — `Main_SaveProjectEx`
   writes the file but the open project stays unsaved (seen 28 Nov). The fix that worked by hand:
   follow it with `Main_openProject('noprompt:' .. path)`. Also save outside OneDrive: REAPER's
