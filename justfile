@@ -2829,7 +2829,7 @@ test-record:
     reaper_action 1013
     echo ">>> RECORDING — say something! (5 seconds)"
     sleep 5
-    reaper_action 1007
+    reaper_action 1016
     echo "✓ Recording stopped"
 
     sleep 0.5
@@ -2837,9 +2837,9 @@ test-record:
     echo ">>> Rewinding and playing back..."
     reaper_action 40042
     sleep 0.5
-    reaper_action 1008
-    sleep 6
     reaper_action 1007
+    sleep 6
+    reaper_action 1016
     echo "✓ Playback done"
 
     echo ""

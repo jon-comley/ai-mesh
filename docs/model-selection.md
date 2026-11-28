@@ -70,7 +70,7 @@ need while losing the schema discipline it does.
 
 **The one drift worth knowing** is the 7B answering "stop playback" with
 `reaper_action: "stop"` rather than `reaper_transport`. It works —
-`named_action_id` maps `stop` to 1007 — but it is the place to look first if
+`named_action_id` maps `stop` to 1016 — but it is the place to look first if
 transport ever behaves oddly.
 
 Harness: `C:\Users\jonno\reaper-bench.ps1` on beelink1, `-ModelFile <name.gguf>`.

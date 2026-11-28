@@ -277,16 +277,18 @@ fn offline_report(node_id: &str) -> ReaperStatusReport {
 
 // ── Command execution ─────────────────────────────────────────────────────────
 
-/// Named transport actions → REAPER command IDs.
+/// Named transport actions → REAPER command IDs, as REAPER 7.86 names them
+/// (`kbd_getTextFromCmd`): 1007 Play, 1008 Pause, 1016 Stop, 1013 Record,
+/// 40026 Save project. 40022 is "Save project as...", which opens a dialog.
 fn named_action_id(action: &str) -> Option<u32> {
     match action {
-        "play" => Some(1008),
-        "stop" => Some(1007),
-        "pause" => Some(1016),
+        "play" => Some(1007),
+        "stop" => Some(1016),
+        "pause" => Some(1008),
         "record" => Some(1013),
         "rewind" => Some(40042),
         "new_project" => Some(40023),
-        "save" => Some(40022),
+        "save" => Some(40026),
         _ => None,
     }
 }
@@ -483,11 +485,11 @@ mod tests {
 
     #[test]
     fn known_transport_actions_resolve() {
-        assert_eq!(named_action_id("play"), Some(1008));
-        assert_eq!(named_action_id("stop"), Some(1007));
-        assert_eq!(named_action_id("pause"), Some(1016));
+        assert_eq!(named_action_id("play"), Some(1007));
+        assert_eq!(named_action_id("stop"), Some(1016));
+        assert_eq!(named_action_id("pause"), Some(1008));
         assert_eq!(named_action_id("new_project"), Some(40023));
-        assert_eq!(named_action_id("save"), Some(40022));
+        assert_eq!(named_action_id("save"), Some(40026));
     }
 
     #[test]

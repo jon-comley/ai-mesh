@@ -1400,6 +1400,49 @@ async fn dispatch_tool(
             let code = build_add_fx_lua(&track, &fx);
             run_reaper_lua(request_id, code, registry, connections, pending_intents).await
         }
+        "reaper_set_track" => {
+            let track = args["track"].as_str().unwrap_or("").trim().to_string();
+            if track.is_empty() {
+                return "reaper_set_track requires a track name".into();
+            }
+            let set = TrackSettings {
+                arm: json_bool(&args["arm"]),
+                monitor: json_bool(&args["monitor"]),
+                mute: json_bool(&args["mute"]),
+                solo: json_bool(&args["solo"]),
+                volume_db: json_f64(&args["volume_db"]),
+                rec_input: json_i64(&args["rec_input"]),
+            };
+            if set.is_empty() {
+                return "reaper_set_track requires at least one of: arm, monitor, mute, solo, \
+                        volume_db, rec_input"
+                    .into();
+            }
+            let code = build_set_track_lua(&track, &set);
+            run_reaper_lua(request_id, code, registry, connections, pending_intents).await
+        }
+        "reaper_save_project" => {
+            let name = project_file_name(args["name"].as_str().unwrap_or(""));
+            let code = build_save_project_lua(&name);
+            run_reaper_lua(request_id, code, registry, connections, pending_intents).await
+        }
+        "reaper_undo" => {
+            run_reaper_lua(
+                request_id,
+                build_undo_lua(),
+                registry,
+                connections,
+                pending_intents,
+            )
+            .await
+        }
+        "reaper_metronome" => {
+            let Some(on) = json_bool(&args["on"]) else {
+                return "reaper_metronome requires on: true or false".into();
+            };
+            let code = build_metronome_lua(on);
+            run_reaper_lua(request_id, code, registry, connections, pending_intents).await
+        }
         "reaper_list_fx" => {
             let track = args["track"].as_str().unwrap_or("").trim().to_string();
             if track.is_empty() {
@@ -1878,6 +1921,229 @@ fn build_set_tempo_lua(tempo: Option<f64>, ts_num: Option<u32>, ts_denom: Option
     lua
 }
 
+/// A number argument from the model, which may send `-6` or the string `"-6"`.
+fn json_f64(v: &serde_json::Value) -> Option<f64> {
+    v.as_f64()
+        .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
+        .filter(|n: &f64| n.is_finite())
+}
+
+/// A whole-number argument from the model, as a number or a numeric string.
+fn json_i64(v: &serde_json::Value) -> Option<i64> {
+    v.as_i64()
+        .or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()))
+}
+
+/// What `reaper_set_track` changes on an existing track. Every field is optional:
+/// absent means leave it as it is.
+#[derive(Default)]
+struct TrackSettings {
+    arm: Option<bool>,
+    monitor: Option<bool>,
+    mute: Option<bool>,
+    solo: Option<bool>,
+    volume_db: Option<f64>,
+    rec_input: Option<i64>,
+}
+
+impl TrackSettings {
+    fn is_empty(&self) -> bool {
+        self.arm.is_none()
+            && self.monitor.is_none()
+            && self.mute.is_none()
+            && self.solo.is_none()
+            && self.volume_db.is_none()
+            && self.rec_input.is_none()
+    }
+}
+
+/// Build Lua to change settings on the first track whose name matches `track`
+/// (case-insensitively). A miss lists the tracks that do exist, so the model can
+/// correct the name on its next turn. Arming is exclusive, as in
+/// `build_add_track_lua`: every other track is disarmed, so one take lands on one
+/// track. Monitoring is only touched when asked for: a mic in the same room as the
+/// speakers feeds back, so arming must not switch it on. Returns a summary of what
+/// was set.
+fn build_set_track_lua(track: &str, set: &TrackSettings) -> String {
+    let target = lua_escape(&track.to_lowercase());
+    let display = lua_escape(track);
+    let mut lua = String::new();
+    lua.push_str(&format!("local target = '{target}'\n"));
+    lua.push_str(&format!("local display = '{display}'\n"));
+    lua.push_str("local tr = nil\n");
+    lua.push_str("local names = {}\n");
+    lua.push_str("for i = 0, reaper.CountTracks(0) - 1 do\n");
+    lua.push_str("  local t = reaper.GetTrack(0, i)\n");
+    lua.push_str("  local _, nm = reaper.GetSetMediaTrackInfo_String(t, 'P_NAME', '', false)\n");
+    lua.push_str("  if not tr and nm:lower() == target then tr = t end\n");
+    lua.push_str("  local label = nm\n");
+    lua.push_str("  if label == '' then label = 'Track ' .. (i + 1) end\n");
+    lua.push_str("  names[#names + 1] = label\n");
+    lua.push_str("end\n");
+    lua.push_str("if not tr then\n");
+    lua.push_str("  if #names == 0 then return \"No track named '\" .. display .. \"' found (project has no tracks)\" end\n");
+    lua.push_str("  return \"No track named '\" .. display .. \"' found. Tracks: \" .. table.concat(names, ', ')\n");
+    lua.push_str("end\n");
+    lua.push_str("local _, tn = reaper.GetSetMediaTrackInfo_String(tr, 'P_NAME', '', false)\n");
+    lua.push_str("local done = {}\n");
+    if let Some(input) = set.rec_input {
+        // The model counts inputs from 0, as `reaper_add_track` does.
+        let input = input.max(0);
+        lua.push_str(&format!(
+            "reaper.SetMediaTrackInfo_Value(tr, 'I_RECINPUT', {input})\n"
+        ));
+        lua.push_str(&format!("done[#done + 1] = 'input {}'\n", input + 1));
+    }
+    match set.arm {
+        Some(true) => {
+            lua.push_str("for i = 0, reaper.CountTracks(0) - 1 do\n");
+            lua.push_str(
+                "  reaper.SetMediaTrackInfo_Value(reaper.GetTrack(0, i), 'I_RECARM', 0)\n",
+            );
+            lua.push_str("end\n");
+            lua.push_str("reaper.SetMediaTrackInfo_Value(tr, 'I_RECARM', 1)\n");
+            lua.push_str("done[#done + 1] = 'armed'\n");
+        }
+        Some(false) => {
+            lua.push_str("reaper.SetMediaTrackInfo_Value(tr, 'I_RECARM', 0)\n");
+            lua.push_str("done[#done + 1] = 'disarmed'\n");
+        }
+        None => {}
+    }
+    if let Some(on) = set.monitor {
+        lua.push_str(&format!(
+            "reaper.SetMediaTrackInfo_Value(tr, 'I_RECMON', {})\n",
+            on as u8
+        ));
+        lua.push_str(&format!(
+            "done[#done + 1] = 'monitoring {}'\n",
+            if on { "on" } else { "off" }
+        ));
+    }
+    if let Some(on) = set.mute {
+        lua.push_str(&format!(
+            "reaper.SetMediaTrackInfo_Value(tr, 'B_MUTE', {})\n",
+            on as u8
+        ));
+        lua.push_str(&format!(
+            "done[#done + 1] = '{}'\n",
+            if on { "muted" } else { "unmuted" }
+        ));
+    }
+    if let Some(on) = set.solo {
+        // 2 is solo in place, what clicking the solo button gives.
+        lua.push_str(&format!(
+            "reaper.SetMediaTrackInfo_Value(tr, 'I_SOLO', {})\n",
+            if on { 2 } else { 0 }
+        ));
+        lua.push_str(&format!(
+            "done[#done + 1] = '{}'\n",
+            if on { "soloed" } else { "unsoloed" }
+        ));
+    }
+    if let Some(db) = set.volume_db {
+        // REAPER's own fader stops at +12 dB; -150 dB is its silence.
+        let db = db.clamp(-150.0, 12.0);
+        lua.push_str(&format!(
+            "reaper.SetMediaTrackInfo_Value(tr, 'D_VOL', 10 ^ ({db} / 20))\n"
+        ));
+        lua.push_str(&format!("done[#done + 1] = 'volume {db} dB'\n"));
+    }
+    lua.push_str("reaper.TrackList_AdjustWindows(false)\n");
+    lua.push_str("reaper.UpdateArrange()\n");
+    lua.push_str("return \"Track '\" .. tn .. \"': \" .. table.concat(done, ', ')\n");
+    lua
+}
+
+/// A project name the model gave, made safe as a Windows or macOS file name:
+/// the characters neither allows are dropped, as are the dots and spaces Windows
+/// strips from the end.
+fn project_file_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .filter(|c| !c.is_control() && !"\\/:*?\"<>|".contains(*c))
+        .collect();
+    let cleaned = cleaned.trim().trim_end_matches(['.', ' ']);
+    let cleaned = cleaned
+        .strip_suffix(".rpp")
+        .or_else(|| cleaned.strip_suffix(".RPP"))
+        .unwrap_or(cleaned);
+    cleaned.trim().to_string()
+}
+
+/// Build Lua to save the project. With no name it saves in place, and says so if
+/// the project has never been saved. With a name it saves as
+/// `<projects>/<name>/<name>.rpp`, each project in its own folder so its takes sit
+/// beside it: `<projects>` is REAPER's default media folder for an unsaved project,
+/// or the folder that holds the current project's folder. It never overwrites
+/// another project's file.
+fn build_save_project_lua(name: &str) -> String {
+    let name = lua_escape(name);
+    let mut lua = String::new();
+    lua.push_str(&format!("local name = '{name}'\n"));
+    lua.push_str("local sep = package.config:sub(1, 1)\n");
+    lua.push_str("local _, cur = reaper.EnumProjects(-1, '')\n");
+    lua.push_str("if name == '' then\n");
+    lua.push_str(
+        "  if cur == '' then return 'This project has never been saved: say what to call it' end\n",
+    );
+    lua.push_str("  reaper.Main_SaveProject(0, false)\n");
+    lua.push_str("  return 'Saved ' .. cur\n");
+    lua.push_str("end\n");
+    lua.push_str("local base\n");
+    lua.push_str("if cur == '' then\n");
+    lua.push_str("  base = reaper.GetProjectPath('')\n");
+    lua.push_str("else\n");
+    lua.push_str("  local dir = cur:match('^(.*)[/\\\\][^/\\\\]*$') or ''\n");
+    lua.push_str("  base = dir:match('^(.*)[/\\\\][^/\\\\]*$') or dir\n");
+    lua.push_str("end\n");
+    lua.push_str("local dir = base .. sep .. name\n");
+    lua.push_str("local path = dir .. sep .. name .. '.rpp'\n");
+    lua.push_str("if path:lower() ~= cur:lower() and reaper.file_exists(path) then\n");
+    lua.push_str(
+        "  return \"A project called '\" .. name .. \"' already exists: pick another name\"\n",
+    );
+    lua.push_str("end\n");
+    lua.push_str("reaper.RecursiveCreateDirectory(dir, 0)\n");
+    lua.push_str("reaper.Main_SaveProjectEx(0, path, 0)\n");
+    lua.push_str(
+        "if not reaper.file_exists(path) then return 'REAPER could not save to ' .. path end\n",
+    );
+    lua.push_str("return 'Saved project as ' .. path\n");
+    lua
+}
+
+/// Build Lua to undo the last change in the project, naming what was undone
+/// ("scrap that take" undoes the recording).
+fn build_undo_lua() -> String {
+    let mut lua = String::new();
+    lua.push_str("local what = reaper.Undo_CanUndo2(0)\n");
+    lua.push_str("if not what then return 'Nothing to undo' end\n");
+    lua.push_str("reaper.Undo_DoUndo2(0)\n");
+    lua.push_str("return 'Undid: ' .. what\n");
+    lua
+}
+
+/// REAPER's "Options: Toggle metronome" action.
+const REAPER_TOGGLE_METRONOME: u32 = 40364;
+
+/// Build Lua to switch the metronome on or off. REAPER only has a toggle, so the
+/// Lua reads the state first and toggles only when it differs.
+fn build_metronome_lua(on: bool) -> String {
+    let mut lua = String::new();
+    lua.push_str(&format!(
+        "local on = reaper.GetToggleCommandState({REAPER_TOGGLE_METRONOME}) == 1\n"
+    ));
+    lua.push_str(&format!(
+        "if on ~= {on} then reaper.Main_OnCommand({REAPER_TOGGLE_METRONOME}, 0) end\n"
+    ));
+    lua.push_str(&format!(
+        "return 'Metronome {}'\n",
+        if on { "on" } else { "off" }
+    ));
+    lua
+}
+
 /// Build Lua that returns a multi-line snapshot of the open project: name, tempo,
 /// time signature, transport state, and the track list (number, name, armed). The
 /// daemon relays the returned string verbatim; the agent reads the whole result file.
@@ -2254,7 +2520,7 @@ fn tool_schemas_for_feature(feature: shared::Feature) -> Vec<serde_json::Value> 
             }),
             serde_json::json!({
                 "name": "reaper_action",
-                "description": "Run a REAPER action by numeric command ID or named string ID. Examples: '40075' = toggle repeat, '1007' = stop, '_SWS_ABOUT' for SWS extension actions.",
+                "description": "Run a REAPER action by numeric command ID or named string ID. Examples: '40075' = toggle repeat, '1016' = stop, '_SWS_ABOUT' for SWS extension actions.",
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -2344,6 +2610,79 @@ fn tool_schemas_for_feature(feature: shared::Feature) -> Vec<serde_json::Value> 
                             "description": "Time signature denominator (bottom number), e.g. 4 for 3/4. Provide together with ts_num."
                         }
                     }
+                }
+            }),
+            serde_json::json!({
+                "name": "reaper_set_track",
+                "description": "Change an EXISTING track in REAPER, found by name: arm it for recording, mute, solo, set its volume, its record input or its input monitoring. Use for 'arm the guitar', 'mute the vocal', 'solo the drums', 'turn the guitar down to -6', 'record the vocal from input 2'. Give only the settings asked for. Arming a track disarms every other track. To add a NEW track use reaper_add_track.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "track": {
+                            "type": "string",
+                            "description": "Name of the existing track, e.g. 'guitar', 'vocal'"
+                        },
+                        "arm": {
+                            "type": "boolean",
+                            "description": "true = arm for recording (disarms the others), false = disarm"
+                        },
+                        "mute": {
+                            "type": "boolean",
+                            "description": "true = mute, false = unmute"
+                        },
+                        "solo": {
+                            "type": "boolean",
+                            "description": "true = solo, false = unsolo"
+                        },
+                        "volume_db": {
+                            "type": "number",
+                            "description": "Track volume in dB: 0 is unchanged level, -6 is quieter, at most 12"
+                        },
+                        "rec_input": {
+                            "type": "integer",
+                            "description": "Mono record input index (0 = input 1, 1 = input 2)"
+                        },
+                        "monitor": {
+                            "type": "boolean",
+                            "description": "true = hear the input through REAPER, false = do not"
+                        }
+                    },
+                    "required": ["track"]
+                }
+            }),
+            serde_json::json!({
+                "name": "reaper_save_project",
+                "description": "Save the REAPER project. Use for 'save', 'save the project', 'save this as Blues Jam', 'call this song Blues Jam'. Give 'name' to save under a new name (required the first time a project is saved); omit it to save the project where it already is.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "Project name, e.g. 'Blues Jam'. Omit to save in place."
+                        }
+                    }
+                }
+            }),
+            serde_json::json!({
+                "name": "reaper_undo",
+                "description": "Undo the last change in REAPER. Use for 'undo', 'undo that', 'scrap that take', 'delete the last take', 'bin that'. Stop recording first.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {}
+                }
+            }),
+            serde_json::json!({
+                "name": "reaper_metronome",
+                "description": "Switch REAPER's metronome (click) on or off. Use for 'click on', 'turn the metronome off', 'give me a click'.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "on": {
+                            "type": "boolean",
+                            "description": "true = metronome on, false = off"
+                        }
+                    },
+                    "required": ["on"]
                 }
             }),
             serde_json::json!({
@@ -4821,5 +5160,123 @@ mod tests {
         assert!(lua.contains("reaper.TimeMap_GetTimeSigAtTime(0, 0)"));
         // Multi-line output joined with newlines (relies on the agent's multi-line read).
         assert!(lua.contains("table.concat(lines, '\\n')"));
+    }
+
+    #[test]
+    fn set_track_matches_by_name_and_lists_tracks_on_a_miss() {
+        let set = TrackSettings {
+            mute: Some(true),
+            ..Default::default()
+        };
+        let lua = build_set_track_lua("GuiTar", &set);
+        assert!(lua.contains("local target = 'guitar'"));
+        assert!(lua.contains("local display = 'GuiTar'"));
+        assert!(lua.contains("found. Tracks: \" .. table.concat(names, ', ')"));
+        assert!(lua.contains("reaper.SetMediaTrackInfo_Value(tr, 'B_MUTE', 1)"));
+        assert!(lua.contains("done[#done + 1] = 'muted'"));
+        // Only what was asked for is touched.
+        assert!(!lua.contains("I_RECARM"));
+        assert!(!lua.contains("I_RECMON"));
+        assert!(!lua.contains("D_VOL"));
+    }
+
+    #[test]
+    fn set_track_arm_is_exclusive_and_leaves_monitoring_alone() {
+        let set = TrackSettings {
+            arm: Some(true),
+            rec_input: Some(1),
+            ..Default::default()
+        };
+        let lua = build_set_track_lua("vocal", &set);
+        assert!(
+            lua.contains("reaper.SetMediaTrackInfo_Value(reaper.GetTrack(0, i), 'I_RECARM', 0)")
+        );
+        assert!(lua.contains("reaper.SetMediaTrackInfo_Value(tr, 'I_RECARM', 1)"));
+        assert!(lua.contains("reaper.SetMediaTrackInfo_Value(tr, 'I_RECINPUT', 1)"));
+        assert!(lua.contains("done[#done + 1] = 'input 2'"));
+        assert!(!lua.contains("I_RECMON"));
+    }
+
+    #[test]
+    fn set_track_disarm_touches_only_that_track() {
+        let set = TrackSettings {
+            arm: Some(false),
+            ..Default::default()
+        };
+        let lua = build_set_track_lua("vocal", &set);
+        assert!(lua.contains("reaper.SetMediaTrackInfo_Value(tr, 'I_RECARM', 0)"));
+        assert!(!lua.contains("reaper.GetTrack(0, i), 'I_RECARM'"));
+    }
+
+    #[test]
+    fn set_track_volume_is_clamped_and_solo_is_in_place() {
+        let set = TrackSettings {
+            volume_db: Some(40.0),
+            solo: Some(true),
+            monitor: Some(false),
+            ..Default::default()
+        };
+        let lua = build_set_track_lua("drums", &set);
+        assert!(lua.contains("reaper.SetMediaTrackInfo_Value(tr, 'D_VOL', 10 ^ (12 / 20))"));
+        assert!(lua.contains("reaper.SetMediaTrackInfo_Value(tr, 'I_SOLO', 2)"));
+        assert!(lua.contains("reaper.SetMediaTrackInfo_Value(tr, 'I_RECMON', 0)"));
+        assert!(lua.contains("done[#done + 1] = 'monitoring off'"));
+    }
+
+    #[test]
+    fn track_settings_read_stringified_values() {
+        let args = serde_json::json!({"arm": "false", "volume_db": "-6", "rec_input": "1"});
+        assert_eq!(json_bool(&args["arm"]), Some(false));
+        assert_eq!(json_f64(&args["volume_db"]), Some(-6.0));
+        assert_eq!(json_i64(&args["rec_input"]), Some(1));
+        assert_eq!(json_f64(&args["missing"]), None);
+        assert_eq!(json_f64(&serde_json::json!("loud")), None);
+    }
+
+    #[test]
+    fn project_file_name_drops_what_a_file_name_cannot_hold() {
+        assert_eq!(project_file_name("  Blues Jam  "), "Blues Jam");
+        assert_eq!(project_file_name("a/b\\c:d*e?f\"g<h>i|j"), "abcdefghij");
+        assert_eq!(project_file_name("take one. "), "take one");
+        assert_eq!(project_file_name("Song.rpp"), "Song");
+        assert_eq!(project_file_name("../.."), "");
+    }
+
+    #[test]
+    fn save_project_without_a_name_saves_in_place_or_asks() {
+        let lua = build_save_project_lua("");
+        assert!(lua.contains("local name = ''"));
+        assert!(lua.contains("if cur == '' then return 'This project has never been saved"));
+        assert!(lua.contains("reaper.Main_SaveProject(0, false)"));
+    }
+
+    #[test]
+    fn save_project_with_a_name_gets_its_own_folder_and_never_overwrites() {
+        let lua = build_save_project_lua("Blues Jam");
+        assert!(lua.contains("local name = 'Blues Jam'"));
+        assert!(lua.contains("local dir = base .. sep .. name"));
+        assert!(lua.contains("local path = dir .. sep .. name .. '.rpp'"));
+        let exists = lua.find("reaper.file_exists(path) then").unwrap();
+        let save = lua.find("reaper.Main_SaveProjectEx(0, path, 0)").unwrap();
+        assert!(exists < save);
+    }
+
+    #[test]
+    fn undo_names_what_it_undid() {
+        let lua = build_undo_lua();
+        assert!(lua.contains("if not what then return 'Nothing to undo' end"));
+        assert!(lua.contains("reaper.Undo_DoUndo2(0)"));
+        assert!(lua.contains("return 'Undid: ' .. what"));
+    }
+
+    #[test]
+    fn metronome_toggles_only_when_the_state_differs() {
+        let on = build_metronome_lua(true);
+        assert!(on.contains("local on = reaper.GetToggleCommandState(40364) == 1"));
+        assert!(on.contains("if on ~= true then reaper.Main_OnCommand(40364, 0) end"));
+        assert!(on.contains("return 'Metronome on'"));
+        let off = build_metronome_lua(false);
+        assert!(off.contains("if on ~= false then"));
+        assert!(off.contains("return 'Metronome off'"));
     }
 }

@@ -236,14 +236,19 @@ and plays back — exercising both the numeric transport path and the daemon bri
 
 | Action | REAPER command ID |
 |---|---|
-| `play` | 1008 |
-| `stop` | 1007 |
-| `pause` | 1016 |
+| `play` | 1007 |
+| `stop` | 1016 |
+| `pause` | 1008 |
 | `record` | 1013 |
 | `rewind` | 40042 |
 | `new_project` | 40023 |
-| `save` | 40022 |
+| `save` | 40026 |
 
+> These are REAPER's own names for the numbers (`kbd_getTextFromCmd`, checked on 7.86,
+> 28 Nov 2026): 1007 Play, 1008 Pause, 1016 Stop, 40026 Save project. Until then this table
+> had play, stop and pause one place round, and `save` on 40022, which opens the Save As
+> dialog.
+>
 > Note: `record` is **1013**, not 1009 — `1009` is *Play/stop* and will silently
 > play instead of record. `rewind` is **40042** (*Go to start of project*).
 
@@ -285,6 +290,38 @@ Behaviour (built in `build_add_track_lua`, `coordinator/src/intent.rs`):
 Deletes the first track whose name matches `name`, **case-insensitively** (tracks are
 stored Title Case but you'll usually type lowercase), via `build_remove_track_lua`. Returns
 `Removed track 'Vocal' (was track 4)` or `No track named 'vocal' found`.
+
+### Change a track (`reaper_set_track` tool)
+
+Changes an **existing** track, found by name (case-insensitively), via `build_set_track_lua`.
+Args: `track` (required) and any of `arm`, `mute`, `solo`, `monitor` (booleans), `volume_db`
+(number, at most 12), `rec_input` (`0` = input 1). Booleans and numbers are accepted as text
+(`"false"`, `"-6"`). Only what is given is touched.
+
+- **Arming is exclusive**, as in `reaper_add_track`: every other track is disarmed.
+- **Arming does not switch monitoring on.** A mic in the room with the speakers feeds back;
+  ask for `monitor` by name.
+- A miss lists the tracks that exist: `No track named 'vocal' found. Tracks: Guitar`.
+- Returns what was set, e.g. `Track 'Guitar': input 1, armed, volume -6 dB`.
+
+### Save the project (`reaper_save_project` tool)
+
+With no `name` it saves in place (action-free, `Main_SaveProject`), or replies
+`This project has never been saved: say what to call it`. With a `name` it saves as
+`<projects>/<name>/<name>.rpp` (`build_save_project_lua`), each project in its own folder so
+later takes sit beside it. It never overwrites another project's file. Takes recorded before
+the first save stay where REAPER put them.
+
+### Undo (`reaper_undo` tool)
+
+Undoes the last change and names it (`Undid: ...`), or replies `Nothing to undo`. This is
+"scrap that take". Track changes made through the API leave no undo point, so it does not
+undo `reaper_set_track`.
+
+### Metronome (`reaper_metronome` tool)
+
+`on`: true or false. REAPER only has a toggle (action 40364), so the Lua reads the state and
+toggles only when it differs: asking for "on" twice leaves it on.
 
 ### Arbitrary Lua (`reaper_script` tool)
 
