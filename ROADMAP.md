@@ -707,6 +707,13 @@ mesh security-report        # one-shot snapshot of current failure counts
   that helps the player improve. Not started. Builds on the Set up room tile's measuring inside
   REAPER. Open: what the take is measured against (the click, a reference recording, the chords),
   and how singing and guitar are told apart on one take.
+  **A BPM and pitch meter on the tile (Jon, 28 Nov):** after a take it shows the tempo through the
+  take and how far each string sits from pitch, in cents. First cut by hand on Angeles:
+  `scripts/reaper/take_analyse.py` (tempo and tuning in 15 second windows, read from the pickup
+  track). Found doing it: with the guitar on the jack and the mic on Input 2, the pickup track is
+  the guitar alone, which answers telling guitar from voice; the tempo reading is rough on dense
+  fingerpicking and good on strumming; it caught a flat D string on three takes running. To do:
+  port it to the measuring inside REAPER, and show it against the click's tempo.
 - ○ **"Chords in the scale" tile (Jon, 28 Nov 2026)** — pick a key and a scale and see the chords
   that belong to it, grouped, "so a user can see what they can do": learning the scales through
   chords. Not only the major scales: the scale is chosen, and chords from outside it can be mixed
