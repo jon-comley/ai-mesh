@@ -54,3 +54,31 @@ match on faint beeps and was presented as measured.
 - The click through the iPad's speaker is recorded by the mic and reads as a perfect 118: use the silent, flash
   only click, or measure tempo on the pickup track.
 - He records best live, guitar and voice together. Do not offer stitching or rearranging. Never tune the voice.
+
+## The commands to build, so one ask is one call (Jon, 28 Nov: "let's make sure we have the rich API commands ready")
+
+**There today (coordinator `intent.rs`, 16 tools):** `reaper_online`, `reaper_get_project`, `reaper_save_project`,
+`reaper_transport`, `reaper_action`, `reaper_script` (any Lua), `reaper_undo`, `reaper_set_tempo`,
+`reaper_metronome`, `reaper_add_track`, `reaper_set_track`, `reaper_remove_track`, `reaper_remove_all_tracks`,
+`reaper_add_fx`, `reaper_list_fx`, `reaper_list_fx_params`. Enough to do everything inside REAPER by hand
+through `reaper_script`, which is how this session ran. Nothing below exists as its own command yet.
+
+**To build, each one call, each answering with what it did and what it measured:**
+
+| Command | Does | Answers with |
+| --- | --- | --- |
+| `session_record(tracks?)` | Arm the named tracks (default the live pair), park anything already on them, go to the start, record | "rolling", confirmed from the play state 2 seconds later |
+| `session_stop(keep=true)` | Stop and keep, or stop and bin (items and files) | the take's files and length |
+| `take_analyse()` | Levels and clipping on each track, tempo in 15 s windows and tuning by string on the pickup; says so if the pickup is silent | the numbers, and which dial to turn if it clipped |
+| `take_trim(last_full_run)` | Find the false starts by the quiet gaps and trim to the last full run, undoably | where it cut |
+| `take_bin()` / `take_park(name)` | Delete the live take and its files / move it to muted tracks | what went |
+| `level_test(seconds)` | Record at the end, measure, remove | peak and floor on each input |
+| `backing_make(with_beeps, guide_vocal_db?)` | The sing-to file: beeps, gap, count at the take's tempo, the guitar, a guide vocal if asked | the file, on the iPad page, and its sync record |
+| `overdub_align()` | Line a new vocal up: bleed, then beeps, then phrasing, then the earlier entry point | the offset, and "measured" or "estimated" with how |
+| `voice_pitch()` | Pitch of the voice on its own track: on the note, flat, sharp, by note, through the song | the numbers. Never changes pitch |
+| `mix_publish(changes)` | Remix with named changes (vocal dB, reverb, guitar dB, chorus, compress, mute before first word) and replace the song's entry on the iPad page | the entry's name |
+| `project_reset(song)` | Back up the .rpp, clear the tracks, two fresh armed ones | the backup's name |
+| `reaper_unblock()` | Find and close a dialog that has frozen the daemon, re-arm if that was the cause | what the dialog said |
+
+Each is the hand procedure in the table at the top, with its checks built in. Order to build: `session_record`,
+`session_stop`, `take_analyse` first (most used), then `mix_publish`, then the overdub three.

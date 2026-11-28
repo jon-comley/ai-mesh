@@ -719,6 +719,10 @@ mesh security-report        # one-shot snapshot of current failure counts
   it, lose the false starts, sing-to backing with sync beeps, line up an overdub, pitch of the voice, remix
   asks, put it on the iPad), with the two mix scripts as they ran. The voice tools and this tile are built from
   that list. He records live, guitar and voice together; the tools never tune the voice.
+  **The commands to build (Jon, 28 Nov: "let's make sure we have the rich API commands ready"):** the same
+  README ends with the twelve commands that make one ask one call (`session_record`, `session_stop`,
+  `take_analyse`, `take_trim`, `take_bin`, `level_test`, `backing_make`, `overdub_align`, `voice_pitch`,
+  `mix_publish`, `project_reset`, `reaper_unblock`), against the 16 low-level tools there today. Not built.
 - ○ **"Chords in the scale" tile (Jon, 28 Nov 2026)** — pick a key and a scale and see the chords
   that belong to it, grouped, "so a user can see what they can do": learning the scales through
   chords. Not only the major scales: the scale is chosen, and chords from outside it can be mixed
