@@ -714,6 +714,11 @@ mesh security-report        # one-shot snapshot of current failure counts
   the guitar alone, which answers telling guitar from voice; the tempo reading is rough on dense
   fingerpicking and good on strumming; it caught a flat D string on three takes running. To do:
   port it to the measuring inside REAPER, and show it against the click's tempo.
+  **What he asks for by voice, from a real night of it (28 Nov):** `scripts/reaper/session-2026-11-28/README.md`
+  lists every ask of the Angeles session, what it had to do and how it was done (record, stop and analyse, bin
+  it, lose the false starts, sing-to backing with sync beeps, line up an overdub, pitch of the voice, remix
+  asks, put it on the iPad), with the two mix scripts as they ran. The voice tools and this tile are built from
+  that list. He records live, guitar and voice together; the tools never tune the voice.
 - ○ **"Chords in the scale" tile (Jon, 28 Nov 2026)** — pick a key and a scale and see the chords
   that belong to it, grouped, "so a user can see what they can do": learning the scales through
   chords. Not only the major scales: the scale is chosen, and chords from outside it can be mixed
