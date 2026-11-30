@@ -243,6 +243,55 @@ half of `standards/tools/laptop-setup.ps1`, file the report in Drive `Records/IT
 in the standards hub. Waits on: IT-PRO-001 keeping SSH on (Tailscale only) instead of removing it, and
 IT-PRO-003 patch management, both drafted by the Standards agent for Jon's approval (standards hub idea 3).
 
+## The bench brought up to standard (Jon, 30 Nov 2026: "get this bench in shape for the modern world")
+
+The first monthly patch check (IT-PRO-003 section 4, run by hand on 30 Nov, read only) found the lab
+machines well short of the standard. Reports: Glebefish's Drive `Records/IT-PRO-003/`, one a device.
+mac1, lenovo1 and beelink1 are in scope (Jon, 27 Nov: they hold company code or credentials). Dates are
+the procedure's: 14 days for a security update, 30 days for the rest.
+
+**What was found**
+
+- **beelink1** (Windows 11 Pro 25H2): no security update installed since 12 August; no BitLocker; the
+  screen never locks; the one account is an administrator.
+- **mac1** (macOS 26.6.2, installed 9 Sept): macOS 26.7.3 and Safari 27.2 waiting; FileVault off;
+  firewall off; screen lock off.
+- **lenovo1** (Ubuntu 26.04.1): security updates automatic and current, a restart owed; ufw inactive;
+  disk not encrypted.
+- **OmniLink1** (Jon's laptop): updates, firewall and Defender pass; the daily account `jonno` is an
+  administrator, with a second admin account `admin`; device encryption and lock on wake not proven.
+- **Not checked:** pi1 and the other Raspberry Pis, GF-001, the phones, the router.
+
+**The work, in order**
+
+1. **Updates, by 14 Dec.** beelink1: started 30 Nov (a one-off SYSTEM task, software updates only),
+   then a restart and a check that KB5132061 is in. mac1: 26.7.3 and Safari after the Vanround release,
+   never during a run (it restarts). lenovo1: one restart when the agents and phone runs are idle.
+2. **Updates that keep themselves up.** beelink1 went three months without one: find out why (active
+   hours, a paused update, the box never restarting) and set it to install and restart by itself at
+   night. mac1: automatic security responses on, the system update on a day Jon picks. lenovo1 already
+   does it; add the nightly restart when one is required and nothing is running.
+3. **Firewalls, by 30 Dec.** lenovo1: ufw on, allowing only what the mesh uses (ssh, the coordinator and
+   dashboard, MQTT, the agent pages), each port listed from what is listening first. mac1: the
+   application firewall on, with ssh, screen sharing and the build tools allowed. Proved by one gated
+   phone run and one ai-mesh deploy after each.
+4. **Disk encryption, by 30 Dec, or a written reason.** OmniLink1 first (it leaves the house): prove
+   device encryption is on, recovery key in Bitwarden. beelink1: BitLocker with the TPM, so it still
+   starts unattended. mac1: FileVault stops an unattended restart at the unlock screen; either accept
+   an unlock by hand after each restart, or record why not. lenovo1: LUKS on a running server means a
+   reinstall; decide between that and a recorded reason (it never leaves the house).
+5. **Accounts and screen lock, by 30 Dec.** OmniLink1: `jonno` made a Standard user, `admin` the one
+   admin (check WSL, Docker and the device tools still work first). beelink1 and mac1: one admin
+   account kept for upkeep, the daily and automation account Standard where the test runs allow it,
+   screen lock on where a run does not need the screen; where it does (mac1's phone and Safari legs,
+   `mac1-unlock.sh`), the reason written down.
+6. **The rest of the check.** pi1 and the other Pis (27 Nov: hold no company accounts, settled at the
+   Cyber Essentials application), the router's firmware date, GF-001 and the phones.
+7. **Then the IT worker below does it monthly**, so the next check is not by hand.
+
+Every "or a written reason" is Jon's choice and goes to the Standards agent, since it sets the Cyber
+Essentials scope. Nothing here is decided beyond item 1.
+
 ## pi1 is a single point of failure: the whole mesh went down, 2026-10-13
 
 **Moved 2026-11-04: the coordinator runs on lenovo1** (`192.168.1.47`, ports 9000 and 9001, its
