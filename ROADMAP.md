@@ -217,6 +217,13 @@ Full incident history: [`docs/windows-node-setup.md`](docs/windows-node-setup.md
 
 Show how full each agent terminal's context is, beside its spend, so a long session gets cleared before it costs. Goes with "Clear on next open" (built 6 Nov).
 
+## A central organiser for housekeeping and long-running tasks, one day (Jon, 1 Dec 2026: "we shouldn't really have to watch this")
+
+- One housekeeping job in lenovo1's nightly; keep-rules for every machine in one file (builds, archives, run outputs, Docker images, logs).
+- Each night: memory, swap, disk and out-of-memory kills on every node; one line a night, an email only when a limit is crossed.
+- Long-running tasks (ox's jobs, wl tasks, phone runs) record when they started and when they should end; the nightly flags anything stuck or overdue.
+- Found by hand on 1 Dec: lenovo1 kept 124 APKs (17 GB), three unused 7.8 GB routing images, an uncapped journal (now 500 MB); mac1 kept 130 Xcode archives (56 GB), 114 ipas. About 90 GB cleared. Still piling up, not cleared: mac1 `ipad-shots` (12 GB), `large-text` (5.9 GB), simulators (16 GB), `.npm` on both, lenovo1 `.gradle` (15 GB).
+
 ## A clean dashboard name, one day (Jon 4 Nov)
 
 `mesh.glebefish.com` instead of `https://lenovo1.tail3c4ee3.ts.net/`. Tailnet only, so it
