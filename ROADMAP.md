@@ -224,6 +224,18 @@ Show how full each agent terminal's context is, beside its spend, so a long sess
 - Long-running tasks (ox's jobs, wl tasks, phone runs) record when they started and when they should end; the nightly flags anything stuck or overdue.
 - Found by hand on 1 Dec: lenovo1 kept 124 APKs (17 GB), three unused 7.8 GB routing images, an uncapped journal (now 500 MB); mac1 kept 130 Xcode archives (56 GB), 114 ipas. About 90 GB cleared. Still piling up, not cleared: mac1 `ipad-shots` (12 GB), `large-text` (5.9 GB), simulators (16 GB), `.npm` on both, lenovo1 `.gradle` (15 GB).
 
+## The laptop's ox watchers under systemd (Jon, 3 Dec 2026: "it should and sounds pretty simple so why no worky?")
+
+- Two scripts on the laptop (`~/.cache/ox/ox-watch.sh`, marks; `ox-limit-watch.sh`, the usage limit and a stalled step) tell the laptop's Claude when ox needs it.
+- They wake it by exiting, so each wake needs a restart by hand, and a killed watcher looks the same as a quiet one. The marks watcher died twice on 2 Dec with no line written.
+- To do: run both as systemd user services that restart themselves and write each wake to a file the session reads.
+
+## A review of the whole AI agent setup (Jon, 3 Dec 2026)
+
+- One read of everything that runs an agent: ox on mac1 (tick, job.py, the board, pause and kick), the laptop session and its watchers, Desk and Standards on lenovo1, the wl agent and its queue, the review pipeline, the handover file and memory.
+- For each: what starts it, what restarts it, how it tells anyone it has stopped, what it costs, which account and model it runs on.
+- Out of it: a list of what to fix, what to merge and what to drop. Goes with the central organiser above.
+
 ## A clean dashboard name, one day (Jon 4 Nov)
 
 `mesh.glebefish.com` instead of `https://lenovo1.tail3c4ee3.ts.net/`. Tailnet only, so it
