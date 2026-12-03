@@ -230,6 +230,12 @@ Show how full each agent terminal's context is, beside its spend, so a long sess
 - They wake it by exiting, so each wake needs a restart by hand, and a killed watcher looks the same as a quiet one. The marks watcher died twice on 2 Dec with no line written.
 - To do: run both as systemd user services that restart themselves and write each wake to a file the session reads.
 
+## ox's account switched with one command (Jon, 3 Dec 2026: "roadmap this")
+
+- Today a switch between the Pro and the Ultra account is a browser sign-in on mac1, and ssh cannot do it plainly: the sign-in lives in the login keychain, which an ssh session cannot read or write.
+- To do: `claude setup-token` makes a long-lived token for an account, and Claude Code uses it when it is set as `CLAUDE_CODE_OAUTH_TOKEN`. One token per account kept on mac1, with ox's tick script reading whichever is selected, makes a switch one command with no browser.
+- Check first, on mac1: that the token wins over a sign-in already in the keychain. Costs one browser sign-in per account to set up, and two secrets in files on mac1 (mode 600).
+
 ## A review of the whole AI agent setup (Jon, 3 Dec 2026)
 
 - One read of everything that runs an agent: ox on mac1 (tick, job.py, the board, pause and kick), the laptop session and its watchers, Desk and Standards on lenovo1, the wl agent and its queue, the review pipeline, the handover file and memory.
